@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARC Swap – Testnet By storcktiktok</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+
+<style>
+/* --------------------------- ROOT --------------------------- */
+:root {
+    --bg1:#051327;
+    --bg2:#0A1E39;
+    --card:#ffffff;
+    --text-dark:#0d1b2a;
+    --text-soft:#607083;
+    --primary:#1677ff; /* azul arc */
+    --primary-hover:#0f6cf4;
+    --radius:14px;
+    font-family:'Inter',sans-serif;
+}
+
+body{
+    margin:0;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2));
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    color:#fff;
+    padding:30px;
+}
+
+/* --------------------------- CARD --------------------------- */
+.container{
+    background:var(--card);
+    width:100%;
+    max-width:430px;
+    padding:35px;
+    border-radius:22px;
+    box-shadow:0 10px 35px rgba(0,0,0,.45);
+    color:var(--text-dark);
+}
+
+/* --------------------------- TITLE --------------------------- */
+.logo-area{
+    text-align:center;
+    margin-bottom:22px;
+}
+
+.logo-area h2{
+    font-size:22px;
+    margin:0;
+}
+.logo-area h1{
+    font-size:27px;
+    margin:3px 0;
+    font-weight:700;
+}
+.logo-area span{
+    color:var(--text-soft);
+    font-size:14px;
+}
+
+/* --------------------------- BUTTONS --------------------------- */
+.btn{
+    width:100%;
+    padding:14px;
+    border-radius:var(--radius);
+    background:var(--primary);
+    color:#fff;
+    font-size:16px;
+    border:none;
+    cursor:pointer;
+    font-weight:600;
+    transition:.2s;
+    margin-top:15px;
+}
+
+.btn:hover{
+    background:var(--primary-hover);
+    transform:translateY(-2px);
+}
+
+/* --------------------------- INPUTS --------------------------- */
+label{
+    font-size:15px;
+    font-weight:600;
+    margin-top:14px;
+    display:block;
+}
+
+select,input{
+    width:100%;
+    padding:14px;
+    border-radius:var(--radius);
+    border:1.5px solid #e6eaef;
+    outline:none;
+    font-size:15px;
+    margin-top:8px;
+    transition:border .2s;
+}
+
+select:hover,input:hover{
+    border-color:var(--primary);
+}
+
+.amount-wrap{
+    position:relative;
+}
+.max{
+    position:absolute;
+    right:14px;
+    top:50%;
+    transform:translateY(-50%);
+    font-size:13px;
+    font-weight:700;
+    color:var(--primary);
+    cursor:pointer;
+}
+
+/* --------------------------- FOOTER --------------------------- */
+.fee{
+    text-align:center;
+    font-size:14px;
+    color:var(--text-soft);
+    margin-top:15px;
+}
+footer{
+    text-align:center;
+    margin-top:5px;
+    font-size:13px;
+    color:var(--text-soft);
+}
+
+#status{
+    text-align:center;
+    margin-top:10px;
+    font-weight:600;
+    color:#0f7bff;
+}
+
+.swap-error {
+    color: #ff4d4f !important; /* Vermelho para erros */
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <div class="logo-area">
+        <h2>ARC NETWORK</h2>
+        <h1>ARC Swap</h1>
+        <span>Testnet — By storcktiktok</span>
+    </div>
+
+    <button class="btn" id="connectBtn">Connect Wallet</button>
+
+    <label>From</label>
+    <select id="from"></select>
+
+    <label>To</label>
+    <select id="to"></select>
+
+    <label>Amount</label>
+    <div class="amount-wrap">
+        <input type="number" id="amount" placeholder="0.00">
+        <div class="max" id="maxBtn">MAX</div>
+    </div>
+
+    <button class="btn" id="swapBtn">Transfer/Swap (Test)</button>
+
+    <div id="status"></div>
+    <div class="fee">Network Fee: 1 USDC</div>
+    <footer>ARC Network Testnet Interface</footer>
+</div>
+
+<script>
+/* ----------------------------------------------------- */
+/* ------------------- CONFIGURAÇÕES ------------------- */
+/* ----------------------------------------------------- */
+
+// Endereços de Tokens na Arc Network Testnet (Mantenha o seu VAULT/DEAD)
+const TOKENS = {
+    // ATENÇÃO: Se as decimais não estiverem em 18, ajuste a propriedade 'decimals'
+    USDC: { address: "0x3600000000000000000000000000000000000000", decimals: 6 }, // Stablecoin
+    EURC: { address: "0x89B50855Aa3bE2F677cD6303Cec089B5F319D72a", decimals: 6 }, // Stablecoin
+    USDT: { address: "0x175CdB1D338945f0D851A741ccF787D343E57952", decimals: 6 }, // Stablecoin
+    SRAC: { address: "0x49cd69442dB073E7b94B0124e316AB7C68b95988", decimals: 18 },
+    RACS: { address: "0x6E63e2cABECCe5c3A1c37b79A958a9542076A1e3", decimals: 18 },
+    SACS: { address: "0x63F856fBAB3535174bFaFD6EFd720C634d6FD458", decimals: 18 },
+    KITTY: { address: "0xe470A3Fb08345FD4a84c1b56Bd35bA7Be6297C3d", decimals: 18 },
+    DOGG: { address: "0x832Fa4331050045F911bD6d59EAD144A04B965cB", decimals: 18 }
+};
+
+// Endereço de destino para a transferência (Vault/Router/Dead Address)
+const VAULT = "0x000000000000000000000000000000000000dEaD"; 
+const FEE_AMOUNT = "1"; // 1 USDC de taxa
+const FEE = ethers.utils.parseUnits(FEE_AMOUNT, 6); // 6 Decimais para USDC
+
+// Minimal ABI para a função 'transfer' (o que o seu código estava chamando)
+const ABI = ["function transfer(address,uint256) returns(bool)"];
+
+// Configurações da Rede ARC (Chain ID 5042002)
+const ARC_CHAIN_ID = '0x4D078E'; // 5042002 em Hex
+const ARC_NETWORK_PARAMS = {
+    chainId: ARC_CHAIN_ID,
+    chainName: 'ARC Network Testnet',
+    nativeCurrency: {
+        name: 'ARC',
+        symbol: 'ARC',
+        decimals: 18
+    },
+    // **VERIFIQUE ESTAS URLs:**
+    rpcUrls: ['https://rpc.arc-network.io'], 
+    blockExplorerUrls: ['https://explorer.arc-network.io/']
+};
+
+/* ----------------------------------------------------- */
+/* ------------------- VARIÁVEIS GLOBAIS ------------------- */
+/* ----------------------------------------------------- */
+
+const fromSelect = document.getElementById("from");
+const toSelect = document.getElementById("to");
+const statusElement = document.getElementById("status");
+
+let provider, signer;
+
+// Preenche os selects
+Object.keys(TOKENS).forEach(k => {
+    let o = document.createElement("option");
+    o.value = k; // Armazena a chave (USDC, EURC, etc.)
+    o.textContent = k;
+    fromSelect.appendChild(o.cloneNode(true));
+    toSelect.appendChild(o);
+});
+
+/* ----------------------------------------------------- */
+/* ------------------- CONEXÃO DA CARTEIRA ------------------- */
+/* ----------------------------------------------------- */
+
+document.getElementById("connectBtn").onclick = async () => {
+    if (typeof window.ethereum === 'undefined') {
+        alert("MetaMask ou uma carteira Web3 não foi detectada. Instale ou habilite uma.");
+        statusElement.innerText = "Carteira não encontrada ❌";
+        return;
+    }
+
+    try {
+        // 1. Tenta trocar para a rede ARC
+        await window.ethereum.request({
+            method: 'wallet_switchEthereumChain',
+            params: [{ chainId: ARC_CHAIN_ID }],
+        });
+    } catch (switchError) {
+        // Código 4902 significa que a rede não existe na MetaMask do usuário, tenta adicionar
+        if (switchError.code === 4902) {
+            try {
+                await window.ethereum.request({
+                    method: 'wallet_addEthereumChain',
+                    params: [ARC_NETWORK_PARAMS],
+                });
+            } catch (addError) {
+                statusElement.innerText = "Falha ao adicionar a ARC Network: " + addError.message;
+                return;
+            }
+        } else {
+            // Outros erros de switch
+            statusElement.innerText = "Falha na troca de rede: " + switchError.message;
+            return;
+        }
+    }
+
+    // 2. Pede permissão para conectar a carteira
+    try {
+        await window.ethereum.request({ method: "eth_requestAccounts" });
+        provider = new ethers.providers.Web3Provider(window.ethereum);
+        signer = provider.getSigner();
+
+        const address = await signer.getAddress();
+        document.getElementById("connectBtn").textContent = `${address.substring(0, 6)}...${address.substring(address.length - 4)} (ARC)`;
+
+        statusElement.innerText = "Carteira conectada à ARC Network ✓";
+    } catch (e) {
+        statusElement.innerText = "Falha na conexão: " + e.message;
+    }
+};
+
+/* ----------------------------------------------------- */
+/* ------------------- LÓGICA DE SIMULAÇÃO ------------------- */
+/* ----------------------------------------------------- */
+
+/* MAX fake */
+document.getElementById("maxBtn").onclick = () => {
+    document.getElementById("amount").value = 100;
+};
+
+/* Swap (Simulação de Transferência) */
+document.getElementById("swapBtn").onclick = async () => {
+    if (!signer) return alert("Conecte a carteira primeiro.");
+
+    const fromKey = fromSelect.value;
+    const toKey = toSelect.value;
+
+    if (fromKey === toKey) return alert("Selecione tokens diferentes.");
+
+    const amountInput = document.getElementById("amount").value;
+    if (!amountInput || parseFloat(amountInput) <= 0) return alert("Valor inválido.");
+    
+    statusElement.innerText = "Processando transação...";
+    statusElement.classList.remove('swap-error'); // Limpa o status de erro
+
+    try {
+        const fromTokenData = TOKENS[fromKey];
+        const tokenAddress = fromTokenData.address;
+        const tokenDecimals = fromTokenData.decimals;
+        
+        // Converte o valor de entrada para BigNumber, usando as decimais corretas
+        const amountToSend = ethers.utils.parseUnits(amountInput, tokenDecimals);
+        
+        // 1. Transfere a taxa de USDC (6 decimais)
+        const usdcContract = new ethers.Contract(TOKENS.USDC.address, ABI, signer);
+        statusElement.innerText = `Aguardando confirmação de taxa (1 ${FEE_AMOUNT} USDC)...`;
+        
+        // É crucial que a carteira tenha USDC de teste para esta etapa
+        let tx1 = await usdcContract.transfer(VAULT, FEE);
+        await tx1.wait();
+        
+        // 2. Transfere o Token "From"
+        const tokenContract = new ethers.Contract(tokenAddress, ABI, signer);
+        statusElement.innerText = `Aguardando confirmação de transferência de ${amountInput} ${fromKey}...`;
+        
+        let tx2 = await tokenContract.transfer(VAULT, amountToSend);
+        await tx2.wait();
+        
+        // Sucesso
+        statusElement.innerText = `Swap concluído ✔ (Transferred ${amountInput} ${fromKey} to VAULT)`;
+        
+    } catch (error) {
+        console.error("Swap/Transferência falhou:", error);
+        statusElement.innerText = `ERRO: Transação falhou. Verifique o console. (${error.reason || error.message})`;
+        statusElement.classList.add('swap-error');
+        alert("Ocorreu um erro na transação. Verifique se possui tokens de teste suficientes.");
+    }
+};
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
